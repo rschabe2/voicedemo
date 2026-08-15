@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Voice Match! — Browser Impression Game</title>
+<style>
+  :root{
+    --bg:#07091a; --panel:#111637; --panel2:#171e48; --ink:#f8fbff;
+    --muted:#99a6c9; --cyan:#5de4ff; --pink:#ff55c7; --yellow:#ffe26f;
+    --green:#78ffab; --danger:#ff647d; --line:#2a356b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    background:
+      radial-gradient(circle at 15% 20%,#1b2869 0 2%,transparent 26%),
+      radial-gradient(circle at 85% 10%,#501458 0 2%,transparent 24%),
+      linear-gradient(180deg,#080a20,#050610 75%);
+    overflow-x:hidden;
+  }
+  body:before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.11;
+    background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);
+    background-size:42px 42px;mask-image:linear-gradient(to bottom,#000,transparent 85%);
+  }
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  .app{max-width:1280px;margin:auto;padding:18px}
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:15px
+  }
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{
+    width:58px;height:58px;border-radius:18px;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--pink),var(--cyan));box-shadow:0 0 35px #5de4ff4d;
+    font-size:29px;transform:rotate(-4deg)
+  }
+  h1{font-size:clamp(24px,4vw,42px);line-height:.95;margin:0;letter-spacing:-1.6px}
+  .tag{color:var(--cyan);font-weight:900;font-size:12px;letter-spacing:2px;text-transform:uppercase}
+  .top-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .btn{
+    border:1px solid var(--line);background:#141a3d;color:white;border-radius:13px;padding:10px 14px;font-weight:800;
+    transition:.16s transform,.16s border-color,.16s background;
+  }
+  .btn:hover{transform:translateY(-1px);border-color:var(--cyan)}
+  .btn.primary{background:linear-gradient(135deg,#2a74ff,#8c48ff);border:0;box-shadow:0 8px 22px #3a62ff33}
+  .btn.hot{background:linear-gradient(135deg,#ff3e98,#ff744f);border:0}
+  .btn.good{background:linear-gradient(135deg,#11a96c,#4be6a1);border:0;color:#07150f}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr);gap:15px}
+  .card{
+    background:linear-gradient(180deg,#13183ad9,#0d112bd9);border:1px solid #293467;border-radius:22px;
+    box-shadow:0 18px 60px #0006;backdrop-filter:blur(12px)
+  }
+  .stage{min-height:690px;overflow:hidden;position:relative}
+  .stage-top{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .pill{border:1px solid #3b4785;border-radius:999px;padding:7px 11px;font-size:12px;font-weight:900;color:#cdd7ff;background:#0b0e24}
+  .pill.live{color:#07130d;background:var(--green);border-color:var(--green)}
+  .stage-body{padding:24px}
+  .marquee{
+    border-radius:20px;padding:16px 20px;text-align:center;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#34164a,#102b59);border:1px solid #5c4b8c;
+    box-shadow:inset 0 0 35px #0006
+  }
+  .marquee:before,.marquee:after{content:"";position:absolute;left:0;right:0;height:5px;background:repeating-linear-gradient(90deg,var(--yellow) 0 8px,transparent 8px 19px)}
+  .marquee:before{top:0}.marquee:after{bottom:0}
+  .category{font-size:11px;letter-spacing:2.2px;color:var(--yellow);font-weight:900;text-transform:uppercase}
+  .prompt{font-size:clamp(25px,4vw,47px);font-weight:950;letter-spacing:-1.7px;margin:7px auto;max-width:850px}
+  .direction{color:#cbd4f4;max-width:760px;margin:auto;line-height:1.5}
+  .performer{
+    margin:20px auto 12px;width:min(280px,65vw);aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;
+    background:radial-gradient(circle at 50% 42%,#353d7c,#151939 58%,#080a17 68%);
+    border:6px solid #2c3771;box-shadow:0 0 0 8px #0a0d25,0 0 70px #653fff35
+  }
+  .mic{font-size:82px;filter:drop-shadow(0 8px 16px #0008);z-index:2}
+  .rings{position:absolute;inset:13%;border:2px solid #5de4ff80;border-radius:50%;animation:pulse 1.8s infinite}
+  .rings.r2{inset:4%;animation-delay:.4s;border-color:#ff55c766}.recording .rings{animation-duration:.65s}
+  @keyframes pulse{50%{transform:scale(1.08);opacity:.25}}
+  .wave-wrap{height:120px;border-radius:17px;border:1px solid #263267;background:#06091d;overflow:hidden}
+  canvas{width:100%;height:100%;display:block}
+  .controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+  .timer{font-variant-numeric:tabular-nums;font-size:13px;font-weight:900;color:var(--muted);text-align:center;margin-top:9px}
+  .judges{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:17px}
+  .judge{
+    border:1px solid #2c376a;border-radius:15px;background:#0c102a;padding:12px;text-align:center;min-height:106px;
+    transition:.25s transform,.25s border-color
+  }
+  .judge.active{transform:translateY(-3px);border-color:var(--yellow)}
+  .avatar{font-size:31px}.jname{font-weight:900;font-size:13px}.jscore{font-size:27px;font-weight:950;color:var(--cyan)}
+  .comment{font-size:11px;color:var(--muted);min-height:29px}
+  .sidebar{display:flex;flex-direction:column;gap:15px}
+  .section{padding:17px}
+  .section h2{margin:0 0 12px;font-size:14px;text-transform:uppercase;letter-spacing:1.5px;color:#d5dcff}
+  .scorebox{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:#0b0f28;border:1px solid #29346a;border-radius:15px;padding:13px}
+  .stat b{display:block;font-size:28px}.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .total b{color:var(--yellow)}
+  .rounds{display:flex;gap:6px;margin-top:11px}
+  .dot{height:8px;flex:1;border-radius:999px;background:#252e5d}.dot.done{background:var(--green)}.dot.now{background:var(--yellow)}
+  .leader{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #202a58}.leader:last-child{border:0}
+  .rank{width:25px;color:var(--yellow);font-weight:900}.lname{flex:1;font-weight:800}.lscore{font-weight:900;color:var(--cyan)}
+  .drop{
+    border:1px dashed #4d5ca5;border-radius:14px;padding:14px;text-align:center;color:var(--muted);
+    background:#090d25;transition:.2s
+  }
+  .drop.drag{border-color:var(--cyan);background:#0b1733}
+  .tiny{font-size:11px;color:var(--muted);line-height:1.45}
+  .modal{
+    position:fixed;inset:0;background:#03040dcc;display:none;align-items:center;justify-content:center;padding:18px;z-index:20
+  }
+  .modal.open{display:flex}
+  .modal-card{width:min(650px,100%);max-height:90vh;overflow:auto;background:#111637;border:1px solid #394681;border-radius:22px;padding:21px;box-shadow:0 25px 100px #000}
+  .field{margin:12px 0}.field label{font-size:12px;color:var(--muted);font-weight:800;display:block;margin-bottom:6px}
+  .field input,.field select{width:100%;padding:11px 12px;border-radius:11px;border:1px solid #36427d;background:#090d25;color:white}
+  .players{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:#f4f7ff;color:#10152d;padding:10px 15px;border-radius:999px;font-weight:900;transition:.25s;z-index:30}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  .overlay-score{position:absolute;inset:0;display:none;place-items:center;background:#07091acb;z-index:4}
+  .overlay-score.show{display:grid;animation:fade .2s}
+  .mega{text-align:center;font-size:clamp(38px,9vw,92px);font-weight:1000;color:var(--yellow);text-shadow:0 6px 0 #6e3b00,0 0 45px #ffe26f66}
+  .mega small{display:block;color:white;font-size:18px;text-shadow:none;letter-spacing:2px}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .footer{padding:14px;text-align:center;color:#6674a7;font-size:11px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.stage{min-height:0}.sidebar{display:grid;grid-template-columns:1fr 1fr}.sidebar .card:last-child{grid-column:1/-1}}
+  @media(max-width:580px){header{align-items:flex-start;flex-direction:column}.top-actions{justify-content:flex-start}.sidebar{display:flex}.judges{grid-template-columns:1fr}.players{grid-template-columns:1fr}.stage-body{padding:14px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">🎙️</div>
+      <div><div class="tag">The ridiculous voice-impression game show</div><h1>VOICE MATCH!</h1></div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="setupBtn">⚙ Setup</button>
+      <button class="btn" id="packBtn">📦 Voice Pack</button>
+      <button class="btn primary" id="newGameBtn">New Game</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <main class="card stage">
+      <div class="overlay-score" id="scoreOverlay"><div class="mega"><small>JUDGES' SCORE</small><span id="megaScore">0</span></div></div>
+      <div class="stage-top">
+        <div><span class="pill" id="roundPill">ROUND 1 / 5</span> <span class="pill" id="playerPill">PLAYER 1</span></div>
+        <div class="pill" id="statusPill">READY</div>
+      </div>
+      <div class="stage-body">
+        <section class="marquee">
+          <div class="category" id="category">ANNOUNCER VOICE</div>
+          <div class="prompt" id="prompt">“Tonight… one sandwich changes EVERYTHING.”</div>
+          <div class="direction" id="direction">Give us your most absurdly dramatic movie-trailer announcer. Big pauses. Bigger stakes.</div>
+        </section>
+
+        <div class="performer" id="performer">
+          <div class="rings"></div><div class="rings r2"></div><div class="mic">🎤</div>
+        </div>
+
+        <div class="wave-wrap"><canvas id="wave" width="1000" height="150"></canvas></div>
+        <div class="timer" id="timer">Mic idle • entertainment scoring only</div>
+
+        <div class="controls">
+          <button class="btn" id="listenBtn">🔊 Hear Cue</button>
+          <button class="btn hot" id="recordBtn">⏺ Record</button>
+          <button class="btn" id="stopBtn" disabled>⏹ Stop</button>
+          <button class="btn" id="playBtn" disabled>▶ Playback</button>
+          <button class="btn good" id="judgeBtn" disabled>⭐ Judge Me</button>
+        </div>
+
+        <div class="judges">
+          <div class="judge" id="j0"><div class="avatar">🧐</div><div class="jname">DR. TONE</div><div class="jscore">—</div><div class="comment">Listening for pitch & variation.</div></div>
+          <div class="judge" id="j1"><div class="avatar">😎</div><div class="jname">MAX VOLUME</div><div class="jscore">—</div><div class="comment">Wants energy and commitment.</div></div>
+          <div class="judge" id="j2"><div class="avatar">🤖</div><div class="jname">BYTE</div><div class="jscore">—</div><div class="comment">Measures timing & texture.</div></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="card section">
+        <h2>Game Board</h2>
+        <div class="scorebox">
+          <div class="stat total"><span>Total score</span><b id="totalScore">0</b></div>
+          <div class="stat"><span>Last score</span><b id="lastScore">—</b></div>
+        </div>
+        <div class="rounds" id="roundDots"></div>
+      </section>
+
+      <section class="card section">
+        <h2>Players</h2>
+        <div id="leaderboard"></div>
+      </section>
+
+      <section class="card section">
+        <h2>Custom Voice Pack</h2>
+        <div class="drop" id="drop">
+          <b>Drop audio files here</b><br>
+          <span class="tiny">MP3, WAV, OGG, M4A — files stay on your device.</span>
+          <input type="file" id="audioFiles" accept="audio/*" multiple hidden />
+        </div>
+        <div class="tiny" style="margin-top:10px" id="packInfo">
+          Built-in challenges use spoken browser cues. Custom files become “imitate this clip” rounds.
+        </div>
+      </section>
+    </aside>
+  </div>
+  <div class="footer">Original browser game inspired by voice-impression party games. No affiliation with The Choicer Voicer or its creator. Microphone audio is processed locally in your browser and is not uploaded by this page.</div>
+</div>
+
+<div class="modal" id="setupModal">
+  <div class="modal-card">
+    <h2 style="margin-top:0">Game Setup</h2>
+    <div class="field"><label>ROUNDS PER PLAYER</label>
+      <select id="roundCount"><option>3</option><option selected>5</option><option>7</option><option>10</option></select>
+    </div>
+    <div class="field"><label>NUMBER OF PLAYERS</label>
+      <select id="playerCount"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    </div>
+    <div class="field"><label>PLAYER NAMES</label><div class="players" id="playerFields"></div></div>
+    <div class="tiny">Tip: microphone access generally works best from HTTPS or localhost. Some browsers may restrict microphone access when opening an HTML file directly from disk.</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">
+      <button class="btn" id="closeSetup">Cancel</button><button class="btn primary" id="saveSetup">Save Setup</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const builtin = [
+    {cat:"MOVIE TRAILER",line:"Tonight… one sandwich changes EVERYTHING.",dir:"Deep, dramatic, ridiculous. Stretch the pauses.",target:{energy:.72,variation:.62,duration:4.0,brightness:.38}},
+    {cat:"NERVOUS ROBOT",line:"I am completely calm. This smoke is probably normal.",dir:"Stiff, clipped, slightly panicked. Let the machine crack.",target:{energy:.52,variation:.30,duration:4.5,brightness:.72}},
+    {cat:"CARTOON VILLAIN",line:"At last! The remote control is MINE!",dir:"High theatrical energy, huge pitch swings, delicious evil.",target:{energy:.85,variation:.82,duration:3.5,brightness:.56}},
+    {cat:"SLEEPY WIZARD",line:"You shall not… disturb my nap.",dir:"Low energy, slow pace, ancient magical exhaustion.",target:{energy:.28,variation:.42,duration:4.8,brightness:.31}},
+    {cat:"SPORTS ANNOUNCER",line:"He opens the refrigerator—and finds the leftovers!",dir:"Fast, excited play-by-play. Make dinner sound historic.",target:{energy:.92,variation:.72,duration:4.0,brightness:.64}},
+    {cat:"SECRET AGENT",line:"The package is secure. The casserole is not.",dir:"Cool, controlled, low and confidential.",target:{energy:.40,variation:.28,duration:4.0,brightness:.35}},
+    {cat:"ALIEN TOURIST",line:"Your planet has excellent parking meters.",dir:"Odd rhythm, curious tone, make every word sound newly discovered.",target:{energy:.56,variation:.76,duration:4.6,brightness:.68}},
+    {cat:"OVERLY CHEERFUL HOST",line:"Congratulations! You have won… absolutely nothing!",dir:"Maximum smile in the voice. Sell the disappointment like a prize.",target:{energy:.88,variation:.70,duration:4.3,brightness:.74}},
+    {cat:"NOIR DETECTIVE",line:"The coffee was cold. The mystery was colder.",dir:"Slow, gravelly, world-weary narration.",target:{energy:.38,variation:.36,duration:5.0,brightness:.24}},
+    {cat:"TINY GENERAL",line:"Soldiers! We march on the cookie jar at dawn!",dir:"Small voice. Enormous authority.",target:{energy:.82,variation:.65,duration:4.1,brightness:.84}},
+    {cat:"HAUNTED GPS",line:"In two hundred feet… turn back while you still can.",dir:"Soft, eerie, deliberate, with a sudden ominous finish.",target:{energy:.42,variation:.58,duration:5.2,brightness:.45}},
+    {cat:"GAME SHOW HOST",line:"Tell them what they've won! It's… a slightly used toaster!",dir:"Bright, punchy, celebratory. Make the toaster legendary.",target:{energy:.90,variation:.78,duration:4.5,brightness:.69}}
+  ];
+
+  let settings={rounds:5,players:["Player 1"]}, playerIndex=0, round=0, scores=[0], challenge=null;
+  let stream=null, ctx=null, analyser=null, source=null, raf=0, recorder=null, chunks=[], blob=null, audioURL=null;
+  let samples=[], startTime=0, custom=[], currentCustom=null, hasRecording=false;
+
+  const canvas=$("#wave"), g=canvas.getContext("2d");
+  function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)}
+  function renderWaveIdle(){
+    g.clearRect(0,0,canvas.width,canvas.height);g.strokeStyle="#253267";g.lineWidth=2;g.beginPath();
+    g.moveTo(0,canvas.height/2);g.lineTo(canvas.width,canvas.height/2);g.stroke();
+  }
+  renderWaveIdle();
+
+  function draw(){
+    if(!analyser)return;
+    const data=new Uint8Array(analyser.fftSize); analyser.getByteTimeDomainData(data);
+    g.clearRect(0,0,canvas.width,canvas.height); g.strokeStyle="#5de4ff";g.lineWidth=3;g.beginPath();
+    const step=canvas.width/data.length;
+    let rms=0,z=0,prev=(data[0]-128)/128;
+    for(let i=0;i<data.length;i++){
+      const v=(data[i]-128)/128;rms+=v*v;if(i&&Math.sign(v)!==Math.sign(prev))z++;prev=v;
+      const y=(v*.85+1)*canvas.height/2;if(i===0)g.moveTo(0,y);else g.lineTo(i*step,y);
+    }
+    g.stroke();
+    samples.push({rms:Math.sqrt(rms/data.length),zcr:z/data.length});
+    const elapsed=(performance.now()-startTime)/1000;
+    $("#timer").textContent=`RECORDING • ${elapsed.toFixed(1)} sec`;
+    raf=requestAnimationFrame(draw);
+  }
+
+  async function getMic(){
+    if(stream)return true;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      analyser=ctx.createAnalyser(); analyser.fftSize=2048;
+      source=ctx.createMediaStreamSource(stream); source.connect(analyser);
+      return true;
+    }catch(e){toast("Microphone permission was denied or unavailable.");return false}
+  }
+
+  async function record(){
+    if(!(await getMic()))return;
+    if(ctx.state==="suspended")await ctx.resume();
+    chunks=[];samples=[];blob=null;hasRecording=false;
+    recorder=new MediaRecorder(stream);
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    recorder.onstop=()=> {
+      blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+      if(audioURL)URL.revokeObjectURL(audioURL); audioURL=URL.createObjectURL(blob); hasRecording=true;
+      $("#playBtn").disabled=false;$("#judgeBtn").disabled=false;
+      $("#timer").textContent=`Captured ${((performance.now()-startTime)/1000).toFixed(1)} sec • Ready for judging`;
+    };
+    recorder.start();startTime=performance.now();$("#performer").classList.add("recording");
+    $("#recordBtn").disabled=true;$("#stopBtn").disabled=false;$("#judgeBtn").disabled=true;$("#playBtn").disabled=true;
+    $("#statusPill").textContent="ON AIR";$("#statusPill").classList.add("live");draw();
+  }
+
+  function stop(){
+    if(recorder&&recorder.state==="recording")recorder.stop();
+    cancelAnimationFrame(raf);$("#performer").classList.remove("recording");$("#recordBtn").disabled=false;$("#stopBtn").disabled=true;
+    $("#statusPill").textContent="TAKE COMPLETE";$("#statusPill").classList.remove("live");
+  }
+
+  function analyze(){
+    const dur=Math.max(.1,(performance.now()-startTime)/1000);
+    if(!samples.length)return {energy:0,variation:0,duration:dur,brightness:0};
+    const rms=samples.map(x=>x.rms), z=samples.map(x=>x.zcr);
+    const mean=a=>a.reduce((p,c)=>p+c,0)/a.length;
+    const m=mean(rms), variance=Math.sqrt(mean(rms.map(x=>(x-m)**2)));
+    return {
+      energy:Math.min(1,m*8),
+      variation:Math.min(1,variance*18),
+      duration:dur,
+      brightness:Math.min(1,mean(z)*18)
+    };
+  }
+
+  function scoreFeatures(a,t){
+    const closeness=(x,y,scale=1)=>Math.max(0,1-Math.abs(x-y)/scale);
+    const vals=[
+      closeness(a.energy,t.energy,.75),
+      closeness(a.variation,t.variation,.75),
+      closeness(a.duration,t.duration,5.0),
+      closeness(a.brightness,t.brightness,.75)
+    ];
+    return Math.round(38+62*(vals.reduce((p,c)=>p+c,0)/vals.length));
+  }
+
+  function judge(){
+    if(!hasRecording)return;
+    const f=analyze(), base=scoreFeatures(f,challenge.target);
+    const mods=[Math.round((f.variation-.45)*10),Math.round((f.energy-.55)*10),Math.round((f.brightness-.5)*8)];
+    const js=mods.map((m,i)=>Math.max(35,Math.min(100,base+m+Math.round((Math.random()-.5)*7))));
+    const comments=[
+      f.variation>.58?"Great vocal movement!":"Could use more pitch contrast.",
+      f.energy>.63?"Committed performance!":"Give it a little more punch.",
+      Math.abs(f.duration-challenge.target.duration)<1.7?"Timing locked in.":"Timing wandered from the cue."
+    ];
+    js.forEach((s,i)=>{const j=$("#j"+i);j.classList.add("active");j.querySelector(".jscore").textContent=s;j.querySelector(".comment").textContent=comments[i];setTimeout(()=>j.classList.remove("active"),700+i*220)});
+    const final=Math.round(js.reduce((p,c)=>p+c,0)/3);
+    scores[playerIndex]+=final;$("#lastScore").textContent=final;$("#megaScore").textContent=final;
+    setTimeout(()=>$("#scoreOverlay").classList.add("show"),650);
+    setTimeout(()=>{$("#scoreOverlay").classList.remove("show");advance()},2100);
+  }
+
+  function setChallenge(){
+    currentCustom=custom.length && Math.random()<.42 ? custom[Math.floor(Math.random()*custom.length)] : null;
+    if(currentCustom){
+      challenge={cat:"CUSTOM VOICE CLIP",line:`Imitate: ${currentCustom.name}`,dir:"Listen carefully, then copy the timing, energy and attitude.",target:currentCustom.target||{energy:.6,variation:.55,duration:4.5,brightness:.5}};
+    }else challenge=builtin[Math.floor(Math.random()*builtin.length)];
+    $("#category").textContent=challenge.cat;$("#prompt").textContent=challenge.line;$("#direction").textContent=challenge.dir;
+    $(".jscore") && document.querySelectorAll(".jscore").forEach(x=>x.textContent="—");
+    const defaults=["Listening for pitch & variation.","Wants energy and commitment.","Measures timing & texture."];
+    document.querySelectorAll(".comment").forEach((x,i)=>x.textContent=defaults[i]);
+    hasRecording=false;$("#playBtn").disabled=true;$("#judgeBtn").disabled=true;$("#timer").textContent="Mic idle • entertainment scoring only";
+    renderHUD();
+  }
+
+  function renderHUD(){
+    $("#roundPill").textContent=`ROUND ${round+1} / ${settings.rounds}`;
+    $("#playerPill").textContent=settings.players[playerIndex].toUpperCase();
+    $("#totalScore").textContent=scores.reduce((p,c)=>p+c,0);
+    $("#leaderboard").innerHTML=settings.players.map((n,i)=>`<div class="leader"><div class="rank">${i+1}</div><div class="lname">${n}${i===playerIndex?' 🎙️':''}</div><div class="lscore">${scores[i]||0}</div></div>`).join("");
+    $("#roundDots").innerHTML=Array.from({length:settings.rounds},(_,i)=>`<div class="dot ${i<round?'done':i===round?'now':''}"></div>`).join("");
+  }
+
+  function advance(){
+    playerIndex++;
+    if(playerIndex>=settings.players.length){playerIndex=0;round++}
+    if(round>=settings.rounds){finish();return}
+    setChallenge();
+  }
+
+  function finish(){
+    const winner=Math.max(...scores), winners=settings.players.filter((_,i)=>scores[i]===winner);
+    $("#category").textContent="FINAL RESULTS";
+    $("#prompt").textContent=`🏆 ${winners.join(" & ")} ${winners.length>1?"tie":"wins"} with ${winner} points!`;
+    $("#direction").textContent="Magnificent nonsense. Hit New Game for another show.";
+    $("#recordBtn").disabled=true;$("#listenBtn").disabled=true;$("#roundPill").textContent="SHOW COMPLETE";
+    renderHUD();
+  }
+
+  function newGame(){
+    round=0;playerIndex=0;scores=settings.players.map(()=>0);
+    $("#recordBtn").disabled=false;$("#listenBtn").disabled=false;$("#lastScore").textContent="—";setChallenge();
+  }
+
+  function hearCue(){
+    if(currentCustom){
+      const a=new Audio(currentCustom.url);a.play().catch(()=>toast("Could not play this audio file."));
+      return;
+    }
+    if(!("speechSynthesis" in window)){toast("Speech synthesis isn't available in this browser.");return}
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(challenge.line.replace(/[“”]/g,""));
+    u.rate=.9;u.pitch=1;u.volume=1;speechSynthesis.speak(u);
+  }
+
+  function playback(){if(audioURL)new Audio(audioURL).play()}
+
+  function updateFields(){
+    const n=+$("#playerCount").value, box=$("#playerFields"), existing=[...box.querySelectorAll("input")].map(x=>x.value);
+    box.innerHTML=Array.from({length:n},(_,i)=>`<input value="${existing[i]||settings.players[i]||`Player ${i+1}`}" aria-label="Player ${i+1} name">`).join("");
+  }
+
+  async function targetFromFile(file,url){
+    try{
+      const ac=new (window.AudioContext||window.webkitAudioContext)();
+      const arr=await file.arrayBuffer(), buf=await ac.decodeAudioData(arr.slice(0));
+      const data=buf.getChannelData(0), step=Math.max(1,Math.floor(data.length/60000));
+      let sum=0,sum2=0,z=0,last=data[0]||0,n=0;
+      for(let i=0;i<data.length;i+=step){const v=data[i];sum+=Math.abs(v);sum2+=v*v;if(Math.sign(v)!==Math.sign(last))z++;last=v;n++}
+      const rms=Math.sqrt(sum2/n), meanAbs=sum/n;
+      await ac.close();
+      return {energy:Math.min(1,rms*5.2),variation:Math.min(1,meanAbs*7),duration:buf.duration,brightness:Math.min(1,(z/n)*11)};
+    }catch{return {energy:.6,variation:.55,duration:4.5,brightness:.5}}
+  }
+
+  async function addFiles(files){
+    let count=0;
+    for(const file of files){
+      if(!file.type.startsWith("audio/"))continue;
+      const url=URL.createObjectURL(file),target=await targetFromFile(file,url);
+      custom.push({name:file.name,url,target});count++;
+    }
+    $("#packInfo").textContent=custom.length?`${custom.length} custom clip${custom.length===1?"":"s"} loaded for this session. Audio never leaves this browser.`:"No custom clips loaded.";
+    toast(`${count} voice clip${count===1?"":"s"} added`);
+  }
+
+  $("#recordBtn").onclick=record;$("#stopBtn").onclick=stop;$("#playBtn").onclick=playback;$("#judgeBtn").onclick=judge;$("#listenBtn").onclick=hearCue;
+  $("#newGameBtn").onclick=newGame;
+  $("#setupBtn").onclick=()=>{$("#setupModal").classList.add("open");$("#playerCount").value=settings.players.length;$("#roundCount").value=settings.rounds;updateFields()};
+  $("#closeSetup").onclick=()=>$("#setupModal").classList.remove("open");
+  $("#playerCount").onchange=updateFields;
+  $("#saveSetup").onclick=()=>{
+    settings.rounds=+$("#roundCount").value;
+    settings.players=[...$("#playerFields").querySelectorAll("input")].map((x,i)=>x.value.trim()||`Player ${i+1}`);
+    $("#setupModal").classList.remove("open");newGame();toast("Game setup saved");
+  };
+  const drop=$("#drop"),picker=$("#audioFiles");
+  $("#packBtn").onclick=()=>picker.click();drop.onclick=()=>picker.click();picker.onchange=e=>addFiles(e.target.files);
+  ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("drag")}));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("drag")}));
+  drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+  $("#setupModal").addEventListener("click",e=>{if(e.target===$("#setupModal"))$("#setupModal").classList.remove("open")});
+  newGame();
+})();
+</script>
+</body>
+</html>
